@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bonus</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js library for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script> 
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 90%;
+            margin: 20px;
+            padding: 24px;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        /* --- Dark Orange background, Black Text for the question card --- */
+        .flashcard {
+            width: 100%;
+            height: 220px; 
+            background-color: #ea580c; /* Dark Orange */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem; 
+            font-weight: 900; /* Extra Bolder font */
+            color: #000000; /* Bold Black Text */
+            border-radius: 10px;
+            transition: transform 0.3s, box-shadow 0.3s, animation 0.3s;
+            position: relative;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Streak Animation for Gamification */
+        @keyframes streak-flash {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); }
+            50% { transform: scale(1.01); box-shadow: 0 0 15px 7px rgba(249, 115, 22, 0.8); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+        }
+        .streak-active {
+            animation: streak-flash 0.5s ease-out;
+        }
+        .message-box {
+            transition: opacity 0.3s ease-in-out;
+            opacity: 0;
+            display: block;
+        }
+        .message-box.show {
+            opacity: 1;
+        }
+        /* --- Light Orange background, Black Text for options --- */
+        .option-button {
+            padding: 1rem;
+            min-height: 120px; 
+            background-color: #ffedd5; /* Light Orange/Peach */
+            color: #000000; /* Black text */
+            font-size: 1.25rem; 
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            text-align: center;
+            display: flex; 
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .option-button:hover {
+            transform: translateY(-2px);
+            background-color: #ffe4c7;
+        }
+        .option-button.correct {
+            background-color: #4CAF50; /* Green */
+            color: white;
+        }
+        .option-button.incorrect {
+            background-color: #F44336; /* Red */
+            color: white;
+        }
+        .results-container {
+            display: none;
+        }
+        .results-list {
+            text-align: left;
+            margin-top: 1rem;
+            font-size: 0.95rem;
+        }
+        .results-list li {
+            padding: 0.25rem 0;
+        }
+        .name-input-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        .stats-table th, .stats-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 1rem;
+        }
+        .stats-table th {
+            background-color: #f9fafb;
+            font-weight: 600;
+        }
+        .stats-table tr:hover {
+            background-color: #f3f4f6;
+        }
+        .instruction-box {
+            padding: 1rem;
+            margin-top: 1.5rem;
+            background-color: #ffeccf;
+            border: 1px solid #ffc107;
+            color: #856404;
+            border-radius: 8px;
+            font-size: 1rem;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="name-input-container">
+        <div class="flex items-center justify-between w-full mb-8">
+            <h1 class="text-3xl font-bold mr-4 whitespace-nowrap">Welcome</h1>
+            <input type="text" id="student-name" class="p-3 border-2 border-gray-300 rounded-md flex-1 text-lg" placeholder="Enter your name">
+        </div>
+        
+        <button id="start-button" class="px-6 py-3 bg-orange-500 text-white rounded-md font-semibold hover:bg-orange-600 transition-colors text-lg w-full">
+            Start Flashcard Quiz
+        </button>
+    </div>
+
+    <div id="quiz-container" style="display: none;">
+        <div id="flashcard" class="flashcard">
+            <span id="card-text">Click to start</span>
+        </div>
+        <div id="options-container" class="grid grid-cols-2 gap-4 mt-6">
+            <!-- Multiple choice buttons will be generated here -->
+        </div>
+        <div id="message-box" class="message-box p-3 rounded-lg text-sm mt-4"></div>
+        
+        <!-- UPDATED COUNTER FOR TIMER INTEGRATION -->
+        <div id="counter" class="text-sm text-gray-700 mt-2">
+            <div class="flex justify-between items-center">
+                <!-- Score/Progress Info -->
+                <span class="font-medium">Score: <span id="total-score-display">0</span> | <span id="correct-display">0</span>/<span id="total-display">0</span></span>
+                <!-- Time Info -->
+                <span class="font-bold">Time: <span id="timer-display" class="text-orange-600">00:00</span></span>
+            </div>
+            <div class="flex justify-between items-center mt-1">
+                <!-- Round Info -->
+                <span class="text-gray-500">Round <span id="round-display">1</span></span>
+                <!-- Streak Info -->
+                <span id="streak-display" class="font-extrabold text-orange-600">Streak: 0</span>
+            </div>
+        </div>
+        <!-- END UPDATED COUNTER -->
+
+        <p id="achievement-message" class="text-xl text-yellow-600 font-extrabold mt-2 hidden">
+            ⭐ Streak Bonus Awarded! ⭐
+        </p>
+    </div>
+
+    <div id="results-container" class="results-container">
+        <h2 id="results-title" class="text-2xl font-bold mb-4">Quiz Results</h2>
+        <p id="final-score" class="text-xl mb-4"></p>
+        <div class="grid grid-cols-2 gap-8">
+            <div>
+                <h3 class="font-semibold text-green-700 mb-2 text-lg">Correct Answers</h3>
+                <ul id="correct-list" class="results-list"></ul>
+            </div>
+            <div>
+                <h3 class="font-semibold text-red-700 mb-2 text-lg">Incorrect Answers</h3>
+                <ul id="incorrect-list" class="results-list"></ul>
+            </div>
+        </div>
+        <div id="note-instruction" class="instruction-box">
+            Now write down the words that you missed and show your notes to your teacher before playing the next round.
+        </div>
+        <button id="restart-button" class="mt-4 px-6 py-3 bg-orange-500 text-white rounded-md font-semibold hover:bg-orange-600 transition-colors text-lg mx-auto block">
+            Start Review Round
+        </button>
+    </div>
+
+    <div id="final-stats-container" class="results-container">
+        <p class="text-lg text-gray-700 mb-4 font-medium">
+            Thank you for playing. Please show your teacher your score. You can also take a screenshot of these results.
+        </p>
+
+        <h2 class="text-4xl font-extrabold text-orange-600 mb-2">
+            Congratulations, <span id="student-name-display"></span>!
+        </h2>
+        <p class="text-xl text-gray-700 mb-2">You've mastered all the words.</p>
+        
+        <h2 id="total-guesses-summary" class="text-4xl font-extrabold text-orange-600 mb-8"></h2>
+
+        <h3 class="2xl font-bold mb-4">Your Performance Summary</h3>
+        
+        <div class="overflow-x-auto">
+            <table class="stats-table">
+                <thead>
+                    <tr>
+                        <th>Word (English - Korean, Chinese)</th>
+                        <th class="text-green-700">Correct</th>
+                        <th class="text-red-700">Incorrect</th>
+                    </tr>
+                </thead>
+                <tbody id="stats-table-body">
+                    <!-- Stats will be populated here, sorted by Incorrect count -->
+                </tbody>
+            </table>
+        </div>
+        <button id="start-new-quiz-button" class="px-6 py-3 bg-orange-500 text-white rounded-md font-semibold hover:bg-orange-600 transition-colors mt-8 text-lg mx-auto block">
+            Start a New Quiz
+        </button>
+    </div>
+</div>
+
+<!-- BONUS SCREEN MODAL -->
+<div id="bonus-modal" class="hidden fixed inset-0 z-50 bg-white flex flex-col justify-center items-center p-8 transition-opacity duration-300">
+    <h1 id="bonus-title" class="text-6xl md:text-8xl font-extrabold text-orange-500 mb-6 animate-pulse">BONUS POINTS!</h1>
+    <p id="bonus-message" class="text-3xl md:text-5xl text-gray-800 text-center font-bold">
+        <span id="bonus-points-display" class="text-orange-600"></span>
+        <br>
+        <span id="bonus-streak-message" class="text-gray-600 text-2xl md:text-4xl mt-4"></span>
+    </p>
+    <!-- Duration updated to 5 seconds -->
+    <p class="text-xl text-gray-500 mt-10">... continuing in 5 seconds ...</p>
+</div>
+<!-- END BONUS SCREEN MODAL -->
+
+<script>
+    const flashcards = [
+        ["decade", "10년", "十年"],
+        ["delete", "지우다/삭제하다", "删除"],
+        ["excuse", "변명/실례", "借口"],
+        ["exhale", "숨을 내쉬다", "呼气"],
+        ["explode", "폭발하다", "爆炸"],
+        ["include", "포함하다", "包括/包含"],
+        ["invite", "초대하다", "邀请"],
+        ["mistake", "실수", "错误"],
+        ["paste", "붙이다", "粘贴"],
+        ["promote", "촉진하다/홍보하다", "推广"],
+        ["propose", "제안하다", "提议"],
+        ["provide", "제공하다", "提供"],
+        ["refuse", "거절하다", "拒绝"],
+        ["taste", "맛, 맛보다", "品尝"],
+        ["waste", "낭비하다", "浪费"]
+    ];
+
+    const MAX_BASE_SCORE = flashcards.length; // 15
+    const MAX_BONUS_POINTS = 33; // 3 (at 3) + 5 (at 5) + 10 (at 10) + 15 (perfect)
+    const MAX_TOTAL_SCORE = MAX_BASE_SCORE + MAX_BONUS_POINTS; // 48
+    const BONUS_SCREEN_DURATION = 5000; // 5 seconds
+    
+    // Streak tiers and the points awarded for *that specific tier* (stacking)
+    const STREAK_TIERS = [
+        { streak: 10, points: 10, awarded: false },
+        { streak: 5, points: 5, awarded: false },
+        { streak: 3, points: 3, awarded: false }
+    ];
+
+    let studentName = '';
+    let currentDeck = [];
+    let currentCardIndex = 0;
+    
+    let totalScore = 0; 
+    let correctAnswersCount = 0; 
+    let totalAttempts = 0;
+    let maxAttempts = flashcards.length; 
+
+    let correctWords = [];
+    let incorrectWords = [];
+    let round = 1;
+    let wordStats = {};
+    let currentStreak = 0; 
+    
+    let perfectBonusAwarded = false;
+
+    // --- AUDIO VARIABLES ---
+    let bonusSynth = null;
+    // --- END AUDIO VARIABLES ---
+
+    // --- TIMER VARIABLES ---
+    let timerInterval = null;
+    let totalTimeSeconds = 0;
+    let isPaused = false;
+    // --- END TIMER VARIABLES ---
+
+
+    const nameInputContainer = document.getElementById('name-input-container');
+    const studentNameInput = document.getElementById('student-name');
+    const startButton = document.getElementById('start-button');
+    const quizContainer = document.getElementById('quiz-container');
+    const resultsContainer = document.getElementById('results-container');
+    const flashcardElement = document.getElementById('flashcard');
+    const cardText = document.getElementById('card-text');
+    const optionsContainer = document.getElementById('options-container');
+    const messageBox = document.getElementById('message-box');
+    
+    const totalScoreDisplay = document.getElementById('total-score-display');
+    const correctDisplay = document.getElementById('correct-display');
+    const totalDisplay = document.getElementById('total-display');
+    const roundDisplay = document.getElementById('round-display');
+    const streakElement = document.getElementById('streak-display');
+    const achievementMessage = document.getElementById('achievement-message');
+    
+    const bonusModal = document.getElementById('bonus-modal');
+    const bonusPointsDisplay = document.getElementById('bonus-points-display');
+    const bonusStreakMessage = document.getElementById('bonus-streak-message');
+
+
+    const finalScore = document.getElementById('final-score');
+    const correctList = document.getElementById('correct-list');
+    const incorrectList = document.getElementById('incorrect-list');
+    const restartButton = document.getElementById('restart-button');
+    const finalStatsContainer = document.getElementById('final-stats-container');
+    const studentNameDisplay = document.getElementById('student-name-display');
+    const statsTableBody = document.getElementById('stats-table-body');
+    const startNewQuizButton = document.getElementById('start-new-quiz-button');
+    const noteInstruction = document.getElementById('note-instruction');
+    const totalGuessesSummary = document.getElementById('total-guesses-summary');
+    const timerDisplay = document.getElementById('timer-display');
+    const resultsTitle = document.getElementById('results-title');
+
+
+    // --- AUDIO FUNCTIONS ---
+    // Function to ensure the AudioContext is started on user interaction
+    function initializeAudio() {
+        // Only initialize once
+        if (bonusSynth) return;
+        
+        try {
+            // Start the Tone.js audio context on user interaction
+            Tone.start();
+            
+            // Setup a synth optimized for a quick, bright, bell-like sound
+            bonusSynth = new Tone.MembraneSynth({
+                pitchDecay: 0.02, // Very fast pitch drop
+                octaves: 6,      // Wide range
+                envelope: {
+                    attack: 0.005,
+                    decay: 0.3,
+                    sustain: 0.0,
+                    release: 0.1
+                }
+            }).toDestination();
+            
+            console.log("Audio initialized.");
+        } catch (e) {
+            console.error("Could not initialize audio:", e);
+        }
+    }
+
+    function playBonusSound() {
+        if (bonusSynth) {
+            // Play a high, playful C6 note
+            bonusSynth.triggerAttackRelease("C6", "16n");
+        }
+    }
+    // --- END AUDIO FUNCTIONS ---
+
+    // --- TIMER FUNCTIONS ---
+    function formatTime(seconds) {
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        const pad = (num) => num.toString().padStart(2, '0');
+        return `${pad(minutes)}:${pad(remainingSeconds)}`;
+    }
+
+    function updateTimerDisplay() {
+        if (timerDisplay) {
+            timerDisplay.textContent = formatTime(totalTimeSeconds);
+        }
+    }
+
+    function startTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        isPaused = false;
+        
+        // Timer runs every second
+        timerInterval = setInterval(() => {
+            if (!isPaused) {
+                totalTimeSeconds++;
+                updateTimerDisplay();
+            }
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        isPaused = true;
+    }
+
+    function stopTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+        isPaused = true;
+    }
+    // --- END TIMER FUNCTIONS ---
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            // Ensures true randomness by swapping elements
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function showMessage(message, type = 'info') {
+        messageBox.textContent = message;
+        messageBox.className = `message-box p-3 rounded-lg text-sm mt-4 show`;
+        if (type === 'correct') {
+            messageBox.style.backgroundColor = '#d4edda';
+            messageBox.style.color = '#155724';
+        } else if (type === 'incorrect') {
+            messageBox.style.backgroundColor = '#f8d7da';
+            messageBox.style.color = '#721c24';
+        } else {
+            messageBox.style.backgroundColor = '#e0f2fe';
+            messageBox.style.color = '#0c4a6e';
+        }
+
+        setTimeout(() => {
+            messageBox.classList.remove('show');
+        }, 1500);
+    }
+
+    function continueGameFlow() {
+        if (totalAttempts === maxAttempts) {
+            
+            // --- Perfect Game Bonus Check (Round 1 only, at the very end) ---
+            if (round === 1 && correctAnswersCount === MAX_BASE_SCORE && !perfectBonusAwarded) {
+                const PERFECT_BONUS = 15;
+                
+                // Perfect bonus is awarded in addition to any streaks
+                totalScore += PERFECT_BONUS;
+                perfectBonusAwarded = true;
+                updateCounter(); 
+                    
+                showBonusScreen(PERFECT_BONUS, MAX_BASE_SCORE, true);
+                return; 
+            }
+            
+            // If no final bonus was awarded or the bonus screen is done, show results
+            setTimeout(showResults, 1000); 
+
+        } else {
+            setTimeout(() => {
+                currentCardIndex = (currentCardIndex + 1) % currentDeck.length;
+                updateCard();
+            }, 1000);
+        }
+    }
+
+    function showBonusScreen(points, streakMilestone, isPerfectGame = false) {
+        bonusPointsDisplay.textContent = `You received +${points} BONUS POINTS!`;
+        
+        if (isPerfectGame) {
+            // Retained specific message for the perfect score
+            bonusStreakMessage.textContent = `For achieving a perfect score of ${MAX_BASE_SCORE} questions correct in Round 1!`;
+        } else {
+            // UPDATED: Use "choosing X correct answers" phrasing
+            bonusStreakMessage.textContent = `For choosing ${streakMilestone} correct answers in a row!`;
+        }
+        
+        // Play the playful bell sound when the bonus screen appears
+        playBonusSound();
+
+        // PAUSE THE TIMER while the modal is visible
+        pauseTimer(); 
+        
+        bonusModal.classList.remove('hidden');
+
+        // Automatically hide the modal and continue the game flow after 5 seconds
+        setTimeout(() => {
+            bonusModal.classList.add('hidden');
+            
+            // RESUME THE TIMER after the modal hides
+            startTimer();
+            
+            continueGameFlow(); 
+        }, BONUS_SCREEN_DURATION);
+    }
+
+    function updateCard() {
+        if (currentDeck.length === 0) {
+            showFinalStatsScreen();
+            return;
+        }
+
+        flashcardElement.classList.remove('streak-active');
+        achievementMessage.classList.add('hidden');
+
+        const [english, korean, chinese] = currentDeck[currentCardIndex];
+        const translation = `${korean}, ${chinese}`;
+        
+        const isReversed = Math.random() < 0.15; 
+        let questionText = isReversed ? translation : english;
+        let correctAnswer = isReversed ? english : translation;
+
+        cardText.textContent = questionText;
+        
+        let allOptions = [correctAnswer];
+        let incorrectPool = flashcards
+            .filter((card) => card[0] !== english) 
+            .map(card => isReversed ? card[0] : `${card[1]}, ${card[2]}`); 
+        
+        shuffleArray(incorrectPool);
+
+        for (let i = 0; allOptions.length < 4 && i < incorrectPool.length; i++) {
+            const option = incorrectPool[i];
+            if (!allOptions.includes(option)) { 
+                allOptions.push(option);
+            }
+        }
+
+        // CRITICAL: Ensure the options are properly shuffled
+        shuffleArray(allOptions);
+        
+        optionsContainer.innerHTML = '';
+        allOptions.forEach((option) => {
+            const button = document.createElement('button');
+            button.className = 'option-button'; 
+            button.textContent = option; 
+            
+            button.onclick = () => handleAnswer(option, correctAnswer, isReversed);
+            optionsContainer.appendChild(button);
+        });
+
+        updateCounter();
+    }
+
+    function handleAnswer(selectedOption, correctAnswer, isReversed) {
+        const currentCard = currentDeck[currentCardIndex];
+        const englishWord = currentCard[0]; 
+
+        totalAttempts++;
+        
+        let isCorrect = selectedOption === correctAnswer;
+
+        // Disable all options immediately after an answer
+        Array.from(optionsContainer.children).forEach(btn => {
+            btn.disabled = true;
+            if (btn.textContent === correctAnswer) { 
+                btn.classList.add('correct');
+            } else if (btn.textContent === selectedOption) { 
+                btn.classList.add('incorrect');
+            }
+        });
+        
+        if (isCorrect) {
+            correctAnswersCount++;
+            currentStreak++; 
+            totalScore++; // Base point: 1 point per correct answer
+
+            flashcardElement.classList.add('streak-active'); 
+            
+            // --- UPDATED: Stacking Streak Bonus Logic ---
+            let pointsAwarded = 0;
+            let milestone = 0;
+
+            // Iterate through tiers (10, 5, 3). Since they stack, we check each one independently.
+            for (const tier of STREAK_TIERS) {
+                if (currentStreak >= tier.streak && !tier.awarded) {
+                    pointsAwarded = tier.points;
+                    milestone = tier.streak;
+                    tier.awarded = true; // Mark as awarded
+                    
+                    totalScore += pointsAwarded;
+                    
+                    achievementMessage.classList.remove('hidden');
+                    updateCounter(); 
+                    
+                    // Show the full-screen bonus modal and pause the game flow
+                    showBonusScreen(pointsAwarded, milestone);
+                    return; // Stop here, continueGameFlow is called by showBonusScreen timeout
+                }
+            }
+
+            showMessage("Correct!", "correct");
+
+            if (!correctWords.some(card => card[0] === englishWord)) {
+                correctWords.push(currentCard);
+            }
+            incorrectWords = incorrectWords.filter(card => card[0] !== englishWord);
+            wordStats[englishWord].correct++;
+            
+        } else {
+            currentStreak = 0; 
+            achievementMessage.classList.add('hidden');
+            
+            // Reset all streak awards since the streak was broken
+            STREAK_TIERS.forEach(tier => tier.awarded = false);
+            
+            let correctType = isReversed ? "English word" : "translation";
+            let message = `Incorrect. The correct ${correctType} is: ${correctAnswer}`;
+                
+            showMessage(message, "incorrect");
+
+            if (!incorrectWords.some(card => card[0] === englishWord)) {
+                incorrectWords.push(currentCard);
+            }
+            wordStats[englishWord].incorrect++;
+        }
+
+        updateCounter(); 
+        
+        continueGameFlow(); 
+    }
+
+
+    function updateCounter() {
+        totalScoreDisplay.textContent = totalScore;
+        // In review rounds, we only show the current round's correct/total counts
+        correctDisplay.textContent = correctAnswersCount; 
+        totalDisplay.textContent = maxAttempts; // Display total questions for the current round
+        roundDisplay.textContent = round;
+        streakElement.textContent = `Streak: ${currentStreak}`;
+    }
+
+    function showResults() {
+        stopTimer(); // STOP the timer on showing results
+        quizContainer.style.display = 'none';
+        resultsContainer.style.display = 'block';
+        noteInstruction.style.display = 'block';
+        achievementMessage.classList.add('hidden');
+
+        resultsTitle.textContent = `Round ${round} Results`;
+        const nameDisplay = studentName ? `${studentName}'s Current Total Score: ` : 'Your Current Total Score: ';
+        
+        // Display final score including time (total time is now cumulative)
+        // Show correct answers *for this round* out of total questions *for this round*
+        finalScore.textContent = `${nameDisplay} ${totalScore} points (${correctAnswersCount} / ${maxAttempts} questions in this round) in ${formatTime(totalTimeSeconds)} total time!`;
+
+        // The correctWords and incorrectWords arrays hold the stats for *this round*
+        const uniqueCorrect = correctWords.filter((card, index, self) => 
+            index === self.findIndex((t) => (t[0] === card[0]))
+        );
+        // We look at the master list of incorrect words for the review list
+        const uniqueIncorrect = incorrectWords.filter((card, index, self) => 
+            index === self.findIndex((t) => (t[0] === card[0]))
+        );
+
+        correctList.innerHTML = '';
+        uniqueCorrect.forEach(([english, korean, chinese]) => {
+            const li = document.createElement('li');
+            li.textContent = `${english} - ${korean}, ${chinese}`;
+            correctList.appendChild(li);
+        });
+
+        incorrectList.innerHTML = '';
+        uniqueIncorrect.forEach(([english, korean, chinese]) => {
+            const li = document.createElement('li');
+            li.textContent = `${english} - ${korean}, ${chinese}`;
+            incorrectList.appendChild(li);
+        });
+
+        if (incorrectWords.length > 0) {
+            restartButton.textContent = `Start Round ${round + 1} Review (${incorrectWords.length} words)`;
+            restartButton.onclick = startReviewRound;
+            restartButton.style.display = 'block';
+        } else {
+            noteInstruction.style.display = 'none';
+            restartButton.style.display = 'none'; // Hide the restart button
+            // If all words are mastered, proceed to final stats
+            setTimeout(showFinalStatsScreen, 2000);
+        }
+    }
+
+    function resetCounters() {
+        // IMPORTANT FIX: totalScore and totalTimeSeconds are NO LONGER reset here.
+        // They persist across rounds until a brand new quiz is started.
+        correctAnswersCount = 0; // Reset metrics specific to the current round
+        totalAttempts = 0; // Reset metrics specific to the current round
+        currentCardIndex = 0;
+        currentStreak = 0; 
+        perfectBonusAwarded = false; 
+        correctWords = []; // Reset list of correct words for this round's display
+
+        // Reset all streak flags for the new round
+        STREAK_TIERS.forEach(tier => tier.awarded = false);
+        
+        // Timer is stopped by showResults() before this function is called
+    }
+
+    function startReviewRound() {
+        // This function starts a NEW ROUND, keeping the cumulative score/time
+        round++;
+        const wordsToReview = [...incorrectWords];
+        resetCounters(); // Reset round-specific metrics (correct/attempts/streak)
+        currentDeck = shuffleArray(wordsToReview);
+        maxAttempts = currentDeck.length; // Max attempts set to number of words being reviewed
+        
+        resultsContainer.style.display = 'none';
+        quizContainer.style.display = 'block';
+        
+        // Resume timer where it left off
+        startTimer();
+        updateCard();
+    }
+
+    function showFinalStatsScreen() {
+        stopTimer(); // Ensure timer is stopped
+        resultsContainer.style.display = 'none';
+        finalStatsContainer.style.display = 'block';
+        studentNameDisplay.textContent = studentName || "Student";
+        
+        let totalCorrectGuesses = 0;
+        let totalIncorrectGuesses = 0;
+
+        const sortedStats = flashcards
+            .map(([english, korean, chinese]) => {
+                const stats = wordStats[english] || { correct: 0, incorrect: 0 };
+                totalCorrectGuesses += stats.correct;
+                totalIncorrectGuesses += stats.incorrect;
+                return { english, korean, chinese, stats };
+            })
+            .filter(item => item.stats.correct + item.stats.incorrect > 0) 
+            .sort((a, b) => b.stats.incorrect - a.stats.incorrect); 
+
+        // Display summary including cumulative time and score
+        totalGuessesSummary.textContent = 
+            `Final Score: ${totalScore} pts | Total Guesses: ${totalCorrectGuesses} Correct, ${totalIncorrectGuesses} Incorrect. Time: ${formatTime(totalTimeSeconds)}`;
+        
+        statsTableBody.innerHTML = '';
+        sortedStats.forEach(item => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${item.english} - ${item.korean}, ${item.chinese}</td>
+                <td class="text-green-700">${item.stats.correct}</td>
+                <td class="text-red-700">${item.stats.incorrect}</td>
+            `;
+            statsTableBody.appendChild(row);
+        });
+    }
+    
+    function resetQuiz() {
+        // This function handles a FULL reset for a brand new game
+        round = 1;
+        incorrectWords = []; 
+        resetCounters(); // Reset round metrics
+        
+        // FULL GAME METRIC RESET
+        totalScore = 0; // Reset cumulative score
+        totalTimeSeconds = 0; // Reset cumulative time
+        updateTimerDisplay(); // Update display to 00:00
+        stopTimer();
+        
+        currentDeck = shuffleArray([...flashcards]);
+        maxAttempts = flashcards.length;
+        
+        finalStatsContainer.style.display = 'none';
+        nameInputContainer.style.display = 'flex';
+        studentNameInput.value = '';
+    }
+
+    function startQuiz() {
+        studentName = studentNameInput.value.trim() || "Student";
+        nameInputContainer.style.display = 'none';
+        quizContainer.style.display = 'block';
+        
+        incorrectWords = [];
+        resetCounters(); // Reset round metrics
+        
+        // FULL GAME METRIC RESET for the very first round
+        totalScore = 0;
+        round = 1;
+        totalTimeSeconds = 0;
+
+        currentDeck = shuffleArray([...flashcards]);
+        maxAttempts = flashcards.length;
+
+        wordStats = {};
+        flashcards.forEach(([english]) => {
+            wordStats[english] = { correct: 0, incorrect: 0 };
+        });
+        
+        // Audio Initialization: Mandatory for sound playback in modern browsers
+        initializeAudio();
+
+        // INITIALIZE AND START TIMER
+        updateTimerDisplay();
+        startTimer();
+
+        updateCard();
+    }
+
+    startButton.addEventListener('click', startQuiz);
+    startNewQuizButton.addEventListener('click', resetQuiz);
+
+    window.onload = function() {
+        nameInputContainer.style.display = 'flex';
+        quizContainer.style.display = 'none';
+        resultsContainer.style.display = 'none';
+        finalStatsContainer.style.display = 'none';
+    };
+</script>
+
+</body>
+</html>
